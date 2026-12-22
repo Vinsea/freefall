@@ -33,3 +33,16 @@ import Testing
         #expect(known.contains(choice.value), "\(choice.value) is not in BrainLaunch.providers")
     }
 }
+
+@MainActor
+@Test func customProviderFormPresentsAddressKeyAndModelTogether() async {
+    let state = onboardingState()
+    state.provider = "Custom"
+    state.model = "deepseek-chat"
+    state.agentAccounts = [.codex: .signedOut, .claude: .missing, .antigravity: .missing]
+    let labels = await spoken(.agent, state).map(\.label)
+    #expect(labels.contains("API base URL"))
+    #expect(labels.contains("Custom provider API key"))
+    #expect(labels.contains("Model name"))
+    #expect(labels.contains("Test and save key"))
+}

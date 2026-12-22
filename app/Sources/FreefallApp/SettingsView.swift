@@ -172,7 +172,7 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            LabeledContent("Provider and model") {
+            LabeledContent(state.provider == "Custom" ? "Provider" : "Provider and model") {
                 HStack {
                     Picker("", selection: Binding(get: { state.provider }, set: { name in
                         state.provider = name
@@ -183,27 +183,14 @@ struct SettingsView: View {
                             Text(L(BrainLaunch.displayName($0.name))).tag($0.name)
                         }
                     }.labelsHidden().frame(width: 150)
-                    TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 150)
-                        .onSubmit { state.brainSettingsChanged() }
+                    if state.provider != "Custom" {
+                        TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 150)
+                            .onSubmit { state.brainSettingsChanged() }
+                    }
                 }
             }
             if state.provider == "Custom" {
-                LabeledContent("API base URL") {
-                    HStack(spacing: 8) {
-                        TextField("https://api.example.com/v1", text: $state.customBaseURL)
-                            .font(T.mono).textFieldStyle(.roundedBorder).frame(width: 300)
-                            .onSubmit { state.applyBrainSettings() }
-                            .onChange(of: state.customBaseURL) { _, _ in state.customBaseURLChanged() }
-                        Button("Apply") { state.applyBrainSettings() }
-                    }
-                }
-                if let problem = state.customBaseURLProblem {
-                    Text(L(problem)).font(T.callout).foregroundStyle(P.cutaway)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("OpenAI-compatible endpoint, usually ending in /v1. The API key stays in your login Keychain.")
-                        .font(T.callout).foregroundStyle(P.ink2)
-                }
+                CustomProviderForm(state: state, style: .settings)
             }
             ModelPicksNote(provider: state.provider, model: state.model)
             ChatGPTPlanRow(state: state)
@@ -233,7 +220,9 @@ struct SettingsView: View {
             brainSection
             Section(header: FormHeader("API keys")) {
                 Picker("Key", selection: $keyAccount) {
-                    ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
+                    ForEach(BrainLaunch.keyAccounts.filter { $0 != "OPENAI_COMPATIBLE_API_KEY" }, id: \.self) { account in
+                        Text(L(BrainLaunch.providers.first { $0.keyAccount == account }?.name ?? account))
+                    }
                 }
                 .onChange(of: keyAccount) { _, _ in
                     keyDraft = KeychainDraft()

@@ -619,3 +619,18 @@
 "waited %.1f s for you" = "等待你操作 %.1f 秒";
 "your provider's OpenAI-compatible API" = "你的厂商提供的 OpenAI 兼容 API";
 "“Search the directory for Jev”" = "“在通讯录中搜索 Jev”";
+
+/* 第三方 API 配置 */
+"API key" = "API 密钥";
+"Custom provider API key: saved in Keychain" = "第三方 API 密钥：已保存到钥匙串";
+"Enter the API base URL first." = "请先填写 API 地址。";
+"Paste the API key to test the connection." = "粘贴 API 密钥后即可测试连接。";
+"Paste the provider's key. It stays in your login Keychain, never in a file." = "粘贴厂商提供的 API 密钥。它只保存在登录钥匙串中，不会写入文件。";
+"Paste your API key" = "粘贴你的 API 密钥";
+"Save without testing" = "跳过测试并保存";
+"Test and save" = "测试并保存";
+"Testing…" = "正在测试…";
+"Tests the address and key once, then saves the key to your login Keychain." = "会测试一次 API 地址和密钥，然后把密钥保存到登录钥匙串。";
+"The model ID from your provider, for example deepseek-chat or gpt-4o-mini." = "填写厂商提供的模型 ID，例如 deepseek-chat 或 gpt-4o-mini。";
+"Usually ends in /v1. A missing https:// or a pasted /chat/completions suffix is fixed automatically." = "通常以 /v1 结尾。缺少 https:// 或粘贴了完整的 /chat/completions 地址时会自动修正。";
+"Will use %@" = "将使用 %@";

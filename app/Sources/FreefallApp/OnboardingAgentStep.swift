@@ -237,11 +237,12 @@ extension OnboardingView {
                         if state.provider == "Local" {
                             Text(L(BrainLaunch.localPullHint(model: state.model)))
                                 .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                        } else if state.provider == "Custom" {
+                            CustomProviderForm(state: state, style: .onboarding)
                         } else {
-                            if state.provider == "Custom" { customBaseURLRow }
                             keyRow
+                            modelRow
                         }
-                        modelRow
                         ModelPicksNote(provider: state.provider, model: state.model)
                         Text(dataLine(state.provider)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
                     }
@@ -256,35 +257,7 @@ extension OnboardingView {
         }
     }
 
-    @ViewBuilder var customBaseURLRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Text(L("API base URL")).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
-                Group {
-                    if isStatic {
-                        OBFieldLook(text: "https://api.example.com/v1", placeholder: true).frame(width: 300)
-                    } else {
-                        TextField("https://api.example.com/v1", text: $state.customBaseURL)
-                            .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
-                            .frame(width: 300)
-                            .onSubmit { state.applyBrainSettings() }
-                            .onChange(of: state.customBaseURL) { _, _ in state.customBaseURLChanged() }
-                    }
-                }
-                .obControl("API base URL", hint: "The OpenAI-compatible API endpoint, usually ending in /v1")
-            }
-            if let problem = state.customBaseURLProblem {
-                Text(problem).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(L("OpenAI-compatible endpoint, usually ending in /v1. The API key stays in your login Keychain."))
-                    .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    var canCheckKey: Bool {
-        keyDraft.canSave && (chosen.vendor != "openai-compatible" || state.customBaseURLValid)
-    }
+    var canCheckKey: Bool { keyDraft.canSave }
 
     @ViewBuilder var keyRow: some View {
         if let account = chosen.keyAccount {
@@ -342,15 +315,13 @@ extension OnboardingView {
                 if isStatic {
                     OBFieldLook(text: state.model, mono: true).frame(width: 220)
                 } else {
-                    TextField(state.provider == "Custom" ? "gpt-4o-mini / deepseek-chat" : L("Model"), text: $state.model)
+                    TextField(L("Model"), text: $state.model)
                         .font(.system(.body, design: .monospaced))
                         .textFieldStyle(.roundedBorder).frame(width: 220)
                         .onSubmit { state.applyBrainSettings() }  // as in Settings: a running brain picks it up
                 }
             }
-            .obControl("Model name", hint: chosen.vendor == "openai-compatible"
-                ? L("The model ID from your provider, for example gpt-4o-mini or deepseek-chat.")
-                : L("The model id for %@. The default is fine.", chosenDisplayName))
+            .obControl("Model name", hint: L("The model id for %@. The default is fine.", chosenDisplayName))
         }
     }
 

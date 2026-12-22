@@ -559,10 +559,25 @@ final class AppState: ObservableObject {
 
     var providerSpec: String { BrainLaunch.spec(provider: provider, model: model) }
 
-    /// The trimmed OpenAI-compatible base URL the user entered.
+    /// The OpenAI-compatible base URL in the form the brain expects. People
+    /// commonly paste a host without a scheme or the full chat-completions
+    /// URL from the provider's docs; accept both instead of failing later.
     var normalizedCustomBaseURL: String {
-        customBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var url = customBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else { return "" }
+        if !url.contains("://") {
+            let host = url.split(separator: "/", maxSplits: 1).first.map(String.init)?.lowercased() ?? ""
+            let local = host.hasPrefix("localhost") || host.hasPrefix("127.0.0.1") || host.hasPrefix("[::1]")
+            url = (local ? "http://" : "https://") + url
+        }
+        while url.hasSuffix("/") { url.removeLast() }
+        let lower = url.lowercased()
+        for suffix in ["/chat/completions", "/completions", "/models"] where lower.hasSuffix(suffix) {
+            url.removeLast(suffix.count)
+            while url.hasSuffix("/") { url.removeLast() }
+            break
+        }
+        return url
     }
 
     /// Why the custom base URL cannot be used yet, in plain words.
@@ -591,6 +606,7 @@ final class AppState: ObservableObject {
     private var customBaseURLApplyWork: DispatchWorkItem?
     func customBaseURLChanged() {
         customBaseURLApplyWork?.cancel()
+        guard customBaseURLProblem == nil else { return }
         let work = DispatchWorkItem { [weak self] in self?.applyBrainSettings() }
         customBaseURLApplyWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
