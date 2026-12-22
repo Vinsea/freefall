@@ -449,7 +449,7 @@ enum AppWindows {
         let host = NSHostingController(rootView: view)
         let w = NSWindow(contentViewController: host)
         w.styleMask = style
-        w.title = title
+        w.title = L(title)
         if name == "onboarding" {
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden

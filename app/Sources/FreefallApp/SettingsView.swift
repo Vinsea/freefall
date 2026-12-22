@@ -59,9 +59,15 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text((pane ?? .general).title).font(T.title).foregroundStyle(P.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.top, 14)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text((pane ?? .general).title).font(T.title).foregroundStyle(P.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
+                    Rectangle().fill(P.hairline).frame(height: 0.5)
+                }
+                // The form scrolls under this header. An opaque surface keeps
+                // its rows from showing through the title as they pass.
+                .background(P.surface.ignoresSafeArea(edges: .top))
             }
         }
         .tint(P.canopy)
