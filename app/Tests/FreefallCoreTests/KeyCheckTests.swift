@@ -22,6 +22,9 @@ import Testing
         #expect(custom.url?.absoluteString == "https://gateway.example/v1/models")
         #expect(custom.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
         #expect(KeyCheck.request(provider: "Custom", key: "sk-test") == nil)
+        #expect(KeyCheck.request(provider: "Custom", key: "sk-test", baseURL: "http://gateway.example/v1") == nil)
+        #expect(KeyCheck.request(provider: "Custom", key: "sk-test", baseURL: "http://gateway.example/v1",
+                                 allowCleartext: true)?.url?.absoluteString == "http://gateway.example/v1/models")
         #expect(KeyCheck.request(provider: "Local", key: "x") == nil)
         #expect(KeyCheck.request(provider: "OpenAI", key: "   ") == nil)
     }

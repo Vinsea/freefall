@@ -44,5 +44,6 @@ import Testing
     #expect(labels.contains("API base URL"))
     #expect(labels.contains("Custom provider API key"))
     #expect(labels.contains("Model name"))
+    #expect(labels.contains("Fetch models"))
     #expect(labels.contains("Test and save key"))
 }

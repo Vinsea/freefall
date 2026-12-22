@@ -110,8 +110,10 @@ public enum KeyCheck {
 
     /// The check request for a provider's own API (BrainLaunch provider name),
     /// nil when it has no key to check.
-    public static func request(provider: String, key: String, baseURL: String? = nil) -> URLRequest? {
-        if case .send(let r, _) = plan(provider: provider, key: key, baseURL: baseURL) { return r }
+    public static func request(provider: String, key: String, baseURL: String? = nil,
+                               allowCleartext: Bool = false) -> URLRequest? {
+        if case .send(let r, _) = plan(provider: provider, key: key, baseURL: baseURL,
+                                       allowCleartext: allowCleartext) { return r }
         return nil
     }
 

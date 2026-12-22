@@ -634,3 +634,23 @@
 "The model ID from your provider, for example deepseek-chat or gpt-4o-mini." = "填写厂商提供的模型 ID，例如 deepseek-chat 或 gpt-4o-mini。";
 "Usually ends in /v1. A missing https:// or a pasted /chat/completions suffix is fixed automatically." = "通常以 /v1 结尾。缺少 https:// 或粘贴了完整的 /chat/completions 地址时会自动修正。";
 "Will use %@" = "将使用 %@";
+
+/* 获取第三方模型 */
+"Enter the API base URL, then fetch models." = "请先填写 API 地址，再获取模型。";
+"Paste the API key to fetch models from the provider." = "粘贴 API 密钥后即可从厂商获取模型。";
+"The model ID from your provider, for example deepseek-chat or gpt-4o-mini. You can fetch the list or type it." = "填写厂商提供的模型 ID，例如 deepseek-chat 或 gpt-4o-mini。可以获取列表后选择，也可以直接输入。";
+"Fetching models from %@…" = "正在从 %@ 获取模型…";
+"Fetching models…" = "正在获取模型…";
+"Fetch models" = "获取模型";
+"Search models" = "搜索模型";
+"No models match “%@”." = "没有匹配“%@”的模型。";
+"%ld models" = "%ld 个模型";
+"Choose model %@" = "选择模型 %@";
+"Could not reach the provider. Check the address and network." = "无法连接厂商，请检查 API 地址和网络。";
+"The provider refused the API key while fetching models." = "获取模型时厂商拒绝了该 API 密钥。";
+"The provider returned HTTP %ld while fetching models." = "获取模型时厂商返回 HTTP %ld。";
+"The provider returned an unexpected model list." = "厂商返回的模型列表格式无法识别。";
+"Calls the provider's /models endpoint, then lets you search and pick a model." = "调用厂商的 /models 接口，然后可以搜索并选择模型。";
+"Selects this model ID and applies it." = "选择此模型 ID 并立即应用。";
+"Shows every fetched model again." = "重新显示全部已获取的模型。";
+"Type part of a model ID to filter the fetched list." = "输入模型 ID 的一部分来筛选已获取的列表。";

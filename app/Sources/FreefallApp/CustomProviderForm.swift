@@ -4,6 +4,13 @@ import SwiftUI
 
 enum CustomProviderFormStyle { case onboarding, settings }
 
+private enum ModelFetchPhase: Equatable {
+    case idle
+    case loading
+    case loaded
+    case failed(String)
+}
+
 /// One coherent editor for an OpenAI-compatible third-party provider:
 /// address, key and model in the order people have them, with examples,
 /// URL repair, a connection check and one clear primary action.
@@ -14,6 +21,10 @@ struct CustomProviderForm: View {
     @Environment(\.onboardingStatic) private var isStatic
     @ViewState private var keyDraft = KeychainDraft()
     @ViewState private var keyCheck: KeyCheckPhase = .idle
+    @ViewState private var models: [String] = []
+    @ViewState private var modelQuery = ""
+    @ViewState private var modelPhase: ModelFetchPhase = .idle
+    @ViewState private var modelFetchToken = UUID()
 
     private let account = "OPENAI_COMPATIBLE_API_KEY"
 
@@ -27,6 +38,35 @@ struct CustomProviderForm: View {
         return L("Will use %@", normalizedURL)
     }
     private var canTest: Bool { !urlMissing && urlProblem == nil && keyDraft.canSave }
+    private var filteredModels: [String] { ModelCatalog.filter(models, matching: modelQuery) }
+    private var fetchKey: String? {
+        let typed = keyDraft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return typed }
+        if saved { return KeychainStore.read(account: account) }
+        return nil
+    }
+    private var canFetchModels: Bool {
+        !urlMissing && urlProblem == nil && fetchKey != nil && modelPhase != .loading
+    }
+    private var modelHint: String? {
+        switch modelPhase {
+        case .idle:
+            if urlMissing { return L("Enter the API base URL, then fetch models.") }
+            if urlProblem != nil { return nil }
+            if fetchKey == nil { return L("Paste the API key to fetch models from the provider.") }
+            return L("The model ID from your provider, for example deepseek-chat or gpt-4o-mini. You can fetch the list or type it.")
+        case .loading:
+            return L("Fetching models from %@…", normalizedURL)
+        case .loaded:
+            return nil
+        case .failed:
+            return nil
+        }
+    }
+    private var modelError: String? {
+        if case .failed(let message) = modelPhase { return message }
+        return nil
+    }
 
     private var labelFont: Font {
         style == .onboarding ? .system(.callout, weight: .semibold) : .system(size: 12, weight: .semibold)
@@ -55,7 +95,8 @@ struct CustomProviderForm: View {
         VStack(alignment: .leading, spacing: 12) {
             field(L("API base URL"), hint: baseURLHint, error: urlProblem) { baseURLField }
             field(L("API key"), hint: L("Paste the provider's key. It stays in your login Keychain, never in a file.")) { keyField }
-            field(L("Model"), hint: L("The model ID from your provider, for example deepseek-chat or gpt-4o-mini.")) { modelField }
+            field(L("Model"), hint: modelHint, error: modelError) { modelField }
+            modelResults
             actionArea
         }
     }
@@ -93,6 +134,7 @@ struct CustomProviderForm: View {
                     .onSubmit { state.applyBrainSettings() }
                     .onChange(of: state.customBaseURL) { _, _ in
                         keyCheck = .idle
+                        resetModels()
                         state.customBaseURLChanged()
                     }
             }
@@ -114,11 +156,11 @@ struct CustomProviderForm: View {
                 }
                 Spacer(minLength: 4)
                 if style == .onboarding {
-                    Button(L("Replace")) { keyDraft.beginReplacement(); keyCheck = .idle }
+                    Button(L("Replace")) { keyDraft.beginReplacement(); keyCheck = .idle; resetModels() }
                         .buttonStyle(OBTextButton(accent: true))
                         .obControl("Replace API key", hint: "Paste a new key for this provider.")
                 } else {
-                    Button(L("Replace")) { keyDraft.beginReplacement(); keyCheck = .idle }
+                    Button(L("Replace")) { keyDraft.beginReplacement(); keyCheck = .idle; resetModels() }
                         .buttonStyle(.link)
                         .obControl("Replace API key", hint: "Paste a new key for this provider.")
                 }
@@ -132,6 +174,7 @@ struct CustomProviderForm: View {
                         .textFieldStyle(.roundedBorder)
                         .font(.body)
                         .onSubmit(testAndSave)
+                        .onChange(of: keyDraft.value) { _, _ in resetModels() }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -140,18 +183,105 @@ struct CustomProviderForm: View {
     }
 
     @ViewBuilder private var modelField: some View {
-        Group {
-            if isStatic && style == .onboarding {
-                OBFieldLook(text: state.model, mono: true)
+        HStack(spacing: 8) {
+            Group {
+                if isStatic && style == .onboarding {
+                    OBFieldLook(text: state.model, mono: true)
+                } else {
+                    TextField("deepseek-chat / gpt-4o-mini", text: $state.model)
+                        .textFieldStyle(.roundedBorder)
+                        .font(fieldFont)
+                        .onSubmit { state.applyBrainSettings() }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .obControl("Model name", hint: "The model ID from your provider, for example deepseek-chat or gpt-4o-mini. Press Return to apply.")
+
+            if style == .onboarding {
+                Button(modelPhase == .loading ? L("Fetching models…") : L("Fetch models"), action: fetchModels)
+                    .buttonStyle(OBSecondaryButton())
+                    .disabled(!canFetchModels)
+                    .obControl("Fetch models", hint: "Calls the provider's /models endpoint, then lets you search and pick a model.")
             } else {
-                TextField("deepseek-chat / gpt-4o-mini", text: $state.model)
-                    .textFieldStyle(.roundedBorder)
-                    .font(fieldFont)
-                    .onSubmit { state.applyBrainSettings() }
+                Button(modelPhase == .loading ? L("Fetching models…") : L("Fetch models"), action: fetchModels)
+                    .buttonStyle(.bordered)
+                    .disabled(!canFetchModels)
+                    .obControl("Fetch models", hint: "Calls the provider's /models endpoint, then lets you search and pick a model.")
             }
         }
-        .frame(maxWidth: .infinity)
-        .obControl("Model name", hint: "The model ID from your provider, for example deepseek-chat or gpt-4o-mini. Press Return to apply.")
+    }
+
+    @ViewBuilder private var modelResults: some View {
+        if modelPhase == .loaded {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(helpColor)
+                    Group {
+                        if isStatic && style == .onboarding {
+                            OBFieldLook(text: modelQuery.isEmpty ? L("Search models") : modelQuery,
+                                        placeholder: modelQuery.isEmpty)
+                        } else {
+                            TextField(L("Search models"), text: $modelQuery)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                        }
+                    }
+                    if !modelQuery.isEmpty {
+                        Button { modelQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(helpColor)
+                        }
+                        .buttonStyle(.plain)
+                        .obControl("Clear model search", hint: "Shows every fetched model again.")
+                    }
+                }
+                .padding(.horizontal, 8).frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 6).fill(style == .onboarding ? OB.surface : P.surface))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(style == .onboarding ? OB.line : P.hairline, lineWidth: 1))
+                .obControl("Search models", hint: "Type part of a model ID to filter the fetched list.")
+
+                if filteredModels.isEmpty {
+                    Text(L("No models match “%@”.", modelQuery.trimmingCharacters(in: .whitespacesAndNewlines)))
+                        .font(helpFont).foregroundStyle(helpColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(L("%ld models", filteredModels.count)).font(helpFont).foregroundStyle(helpColor)
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(filteredModels, id: \.self) { id in
+                                modelRow(id)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 160)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(style == .onboarding ? OB.surface : P.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(style == .onboarding ? OB.line : P.hairline, lineWidth: 1))
+                }
+            }
+        }
+    }
+
+    private func modelRow(_ id: String) -> some View {
+        let selected = state.model == id
+        return Button {
+            state.model = id
+            state.applyBrainSettings()
+        } label: {
+            HStack(spacing: 8) {
+                Text(id).font(fieldFont).foregroundStyle(style == .onboarding ? OB.ink : P.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(okColor)
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 5)
+                .fill(selected ? (style == .onboarding ? OB.cardOn : P.canopy.opacity(0.12)) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .obControl(L("Choose model %@", id), hint: "Selects this model ID and applies it.")
     }
 
     @ViewBuilder private var actionArea: some View {
@@ -201,6 +331,60 @@ struct CustomProviderForm: View {
                     .font(helpFont).foregroundStyle(errorColor)
                     .fixedSize(horizontal: false, vertical: true)
                     .obLabel("Could not save to Keychain. Try again.")
+            }
+        }
+    }
+
+    private func resetModels() {
+        modelFetchToken = UUID()
+        modelPhase = .idle
+        models = []
+        modelQuery = ""
+    }
+
+    private func fetchModels() {
+        guard canFetchModels, let key = fetchKey else { return }
+        let base = normalizedURL
+        let token = UUID()
+        modelFetchToken = token
+        modelPhase = .loading
+        modelQuery = ""
+        Task { @MainActor in
+            let cleartext = ProcessInfo.processInfo.environment["FREEFALL_ALLOW_CLEARTEXT_BASE_URL"] == "1"
+            guard let request = KeyCheck.request(provider: "Custom", key: key, baseURL: base,
+                                                 allowCleartext: cleartext) else {
+                if modelFetchToken == token { modelPhase = .failed(L("Could not reach the provider. Check the address and network.")) }
+                return
+            }
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.finishTasksAndInvalidate() }
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard modelFetchToken == token else { return }
+                guard let http = response as? HTTPURLResponse else {
+                    modelPhase = .failed(L("Could not reach the provider. Check the address and network."))
+                    return
+                }
+                switch http.statusCode {
+                case 200..<300:
+                    break
+                case 401, 403:
+                    modelPhase = .failed(L("The provider refused the API key while fetching models."))
+                    return
+                default:
+                    modelPhase = .failed(L("The provider returned HTTP %ld while fetching models.", http.statusCode))
+                    return
+                }
+                do {
+                    models = try ModelCatalog.parse(data)
+                    modelPhase = .loaded
+                } catch {
+                    modelPhase = .failed(L("The provider returned an unexpected model list."))
+                }
+            } catch {
+                if modelFetchToken == token {
+                    modelPhase = .failed(L("Could not reach the provider. Check the address and network."))
+                }
             }
         }
     }
