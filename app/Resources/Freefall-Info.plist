@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
 	<string>Freefall</string>
 	<key>CFBundleExecutable</key>
@@ -14,6 +14,10 @@
 	<string>ai.freefall.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>Freefall</string>
 	<key>CFBundlePackageType</key>
@@ -33,15 +37,15 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>Freefall looks at your screen so it can see what you ask about and check its own work.</string>
+	<string>Freefall 查看你的屏幕，以便理解你的请求并检查自己的操作结果。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Freefall listens while you hold the talk key so you can ask for things with your voice.</string>
+	<string>按住说话键时，Freefall 会听取你的语音，让你可以用语音下达请求。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>When your speech setting cannot transcribe a push to talk, Freefall uses Apple's speech recognition on this Mac. Nothing is sent for it.</string>
+	<string>当语音设置无法转写按住说话的语音时，Freefall 会使用此 Mac 上 Apple 的语音识别。此过程不发送任何数据。</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Freefall uses Apple Events to control apps on your Mac when you ask it to.</string>
+	<string>当你要求时，Freefall 会使用 Apple Events 控制此 Mac 上的应用。</string>
 	<key>NSAccessibilityUsageDescription</key>
-	<string>Freefall uses Accessibility to press buttons and type in apps for you, and to stop the moment you touch the mouse or keyboard.</string>
+	<string>Freefall 使用辅助功能替你点击按钮并在应用中输入文字，并在你触碰鼠标或键盘时立即停止。</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License</string>
 </dict>

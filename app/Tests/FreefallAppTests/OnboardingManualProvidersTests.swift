@@ -20,6 +20,13 @@ import Testing
 }
 
 @MainActor
+@Test func configureManuallyOffersCustomOpenAICompatibleProvider() {
+    #expect(OnboardingView.manualProviders.contains { $0.value == "Custom" })
+    #expect(BrainLaunch.provider(named: "Custom").vendor == "openai-compatible")
+    #expect(BrainLaunch.provider(named: "Custom").keyAccount == "OPENAI_COMPATIBLE_API_KEY")
+}
+
+@MainActor
 @Test func everyManualChoiceIsAKnownProvider() {
     let known = Set(BrainLaunch.providers.map(\.name))
     for choice in OnboardingView.manualProviders {

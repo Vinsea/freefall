@@ -1,14 +1,17 @@
-"""Background mode: a refused first step is feedback, not the end of the task.
+"""A refused first step is feedback, not automatically the end of the task.
 
 Reported from the public repo: in Background mode (the app's default) the
 planner's habit of opening Spotlight first (`press cmd+space`) came back from
 the client as `no_target_app`, and the task stopped on step 1. Now the app
 client's prompt says `open "Name"` instead of Spotlight, Background mode is
 explained every turn, and a client refusal that posted nothing goes back to
-the planner as feedback (twice in a row at most). Drive mode, safety denials
-and unknown errors still stop the task. System shortcuts such as cmd+space are
-now refused in the brain before they reach the client (test_issue86_background_done),
-so these tests use another line the client refuses.
+the planner as feedback (twice in a row at most). In Drive mode only a failed
+`open` lookup is recoverable, because it posts no input and a wrong app name
+(such as Codex for ChatGPT) is something the planner can correct; other Drive
+refusals, safety denials and unknown errors still stop the task. System
+shortcuts such as cmd+space are now refused in the brain before they reach the
+client (test_issue86_background_done), so these tests use another line the
+client refuses.
 
 No TCP, model or OS input: real WebSocket frames against a fake planner.
 """
@@ -113,6 +116,33 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
     assert RECOVERY_HINTS["background_focus"] in feedback and "Drive mode" in feedback
 
 
+def test_drive_open_not_found_is_feedback_and_the_planner_uses_the_real_app_name(monkeypatch):
+    as_brain_host(monkeypatch, "macos")
+    seen = []
+    planner(monkeypatch, [['open "Codex"'], ['open "ChatGPT"', 'done "opened ChatGPT"']], seen)
+
+    async def run():
+        async with client("drive", platform="macos", drive_consent=True) as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="打开 Codex")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            assert first["line"] == 'open "Codex"' and first["mode"] == "drive"
+            await refuse(ws, first, "open_not_found")
+            second = (await until(ws, "computer.commands"))["cmds"][0]
+            assert second["line"] == 'open "ChatGPT"'
+            await ack(ws, second)
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            assert last["line"] == 'done "opened ChatGPT"'
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    feedback = seen[1][1]
+    assert 'open "Codex" did not run (open_not_found)' in feedback
+    assert RECOVERY_HINTS["open_not_found"] in feedback
+
+
 @pytest.mark.parametrize(
     ("first", "sent"),
     [
@@ -202,6 +232,7 @@ def test_recoverable_table_and_prompts():
         == (RECOVERY_HINTS["background_focus"])
     )
     assert recoverable("background_focus: x", "drive") is None  # never in Drive: fail closed
+    assert recoverable("open_not_found", "drive") == RECOVERY_HINTS["open_not_found"]
     for mode in ("drive", "guide"):
         assert recoverable("no_target_app", mode) is None
     for error in ("stale_target", "open_failed", "", None, "deny"):

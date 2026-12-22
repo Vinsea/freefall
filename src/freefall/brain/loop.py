@@ -518,6 +518,8 @@ class Brain:
         self._turn_actions: list[str] = []
         self._prev_actions: list[str] = []
         self._repeat_streak = 0
+        self._repeat_reason = ""  # why the next repeat skip happened, when it is more specific than the streak
+        self._duplicate_type_note = False  # one identical type was skipped in this turn
         self._refused_streak = 0  # turns in a row that ran nothing because every line was refused
         self.replans_skipped = 0  # stale-plan checks the element table answered without a frame upload
         # Areas (changed_rect) that changed on their own during this task, not
@@ -1344,8 +1346,11 @@ class Brain:
             timing.dispatched_t = self.clock.now()
             timing.extra["verdict"] = "deny"
             timing.extra["repeat_skipped"] = True
-            self._repeat_blocked.append("type [redacted]" if cmd.verb in ("type", "el_type") else cmd.as_written)
-            self.confirmed.append(f"{cmd.as_written} (skipped: the same action already ran in the last two turns)")
+            reason = self._repeat_reason or "the same action already ran in the last two turns"
+            self._repeat_reason = ""
+            redacted = "type [redacted]" if cmd.verb in ("type", "el_type") else cmd.as_written
+            self._repeat_blocked.append(redacted)
+            self.confirmed.append(f"{redacted} (skipped: {reason})")
             self.print(f"  SKIPPED {cmd.raw}: repeated")
             self._log("repeat_skipped", line=cmd.raw)
             self._finish_timing(timing)
@@ -2014,8 +2019,19 @@ class Brain:
         return "say" in self._turn_verbs and self._turn_verbs <= {"say", "note", "task"}
 
     def _repeats(self, cmd: Command) -> bool:
-        """Record an action line; True when it should not run: the last two
-        turns ran these same actions and this turn is starting a third copy."""
+        """Record an action line; True when it should not run.
+
+        An identical type after the same click/focus prefix is skipped even
+        when the previous type changed the screen: typing the same text again
+        is a duplicate, not progress. Other repeated actions still need two
+        unchanged turns in a row, so a wizard Next or a scroll can continue.
+        """
+        prefix = [*self._turn_actions, cmd.as_written]
+        if cmd.verb in ("type", "el_type") and len(prefix) > 1 and self._prev_actions[: len(prefix)] == prefix:
+            self._turn_actions.append(cmd.as_written)
+            self._repeat_reason = "the same text was already typed in this task"
+            self._duplicate_type_note = True
+            return True
         i = len(self._turn_actions)
         self._turn_actions.append(cmd.as_written)
         return self._repeat_streak >= 1 and self._turn_actions == self._prev_actions[: i + 1]
@@ -2040,6 +2056,12 @@ class Brain:
                     return True
             return False  # a turn without actions (say, wait) neither repeats nor resets
         self._refused_streak = 0
+        if self._duplicate_type_note:
+            self.feedback.append(
+                "Skipped an identical type line: that text was already typed in this task. "
+                "Check the screen; do not type it again. If the task is finished, write done."
+            )
+            self._duplicate_type_note = False
         # Counted, not timed: a changed frame pushed during the turn can carry
         # the same clock reading as the turn's start where the clock is coarse.
         moved = changes0 is not None and getattr(self.ring, "changes", changes0) > changes0
@@ -2349,6 +2371,8 @@ class Brain:
 
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self._repeat_reason = ""
+        self._duplicate_type_note = False
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:

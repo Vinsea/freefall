@@ -222,6 +222,7 @@ VENDOR_NAMES = {
     "gemini": "Gemini",
     "deepseek": "DeepSeek",
     "vercel": "Vercel AI Gateway",
+    "openai-compatible": "Custom",
     "typesafe": "Typesafe",
 }
 
@@ -364,9 +365,10 @@ class WireSink(Executor):
 
 
 # Client refusals the planner can work around. Nothing was posted for any of
-# them, so another turn is safe. A safety denial, a failed post or anything
-# unknown still stops the task, and so does every refusal in Drive mode, where
-# the real pointer and keyboard are in play.
+# them, so another turn is safe. In Background and dry-run every listed refusal
+# is feedback. In Drive, where the real pointer and keyboard are in play, only
+# a failed `open` lookup (also nothing posted) is recoverable; a safety denial,
+# a failed post, another refusal or anything unknown still stops the task.
 # What a client's `observed.open` may say an `open` opened (docs/PROTOCOL.md).
 OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
 
@@ -395,10 +397,18 @@ def _cmd_serial(cmd_id) -> int:
 
 
 def recoverable(error, mode):
-    """The planner hint for a client refusal it may recover from, else None."""
-    if not isinstance(error, str) or mode not in ("background", "dry-run"):
+    """The planner hint for a client refusal it may recover from, else None.
+
+    Drive normally fails closed because real input may already be in flight.
+    `open_not_found` is the exception: the client posted nothing, and a wrong
+    guessed app name (Codex for ChatGPT) is exactly what the planner can fix.
+    """
+    if not isinstance(error, str):
         return None
-    return RECOVERY_HINTS.get(error.split(":")[0].strip())
+    code = error.split(":")[0].strip()
+    if mode in ("background", "dry-run") or (mode == "drive" and code == "open_not_found"):
+        return RECOVERY_HINTS.get(code)
+    return None
 
 
 def client_to_session(at, frame):

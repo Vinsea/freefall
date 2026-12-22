@@ -8,7 +8,7 @@ import Testing
 /// The key check before saving: request shape and verdicts, with a stub network.
 @Suite struct KeyCheckTests {
     @Test func everyKeyProviderHasAFreeCheckWithTheKeyInAHeader() throws {
-        for p in BrainLaunch.providers where p.keyAccount != nil {
+        for p in BrainLaunch.providers where p.keyAccount != nil && p.name != "Custom" {
             let r = try #require(KeyCheck.request(provider: p.name, key: " sk-test \n"), "\(p.name) has no check")
             #expect(r.httpMethod == "GET")
             #expect(r.url?.scheme == "https")
@@ -17,6 +17,11 @@ import Testing
             let headers = r.allHTTPHeaderFields ?? [:]
             #expect(headers.values.contains { $0.hasSuffix("sk-test") }, "\(p.name): key not sent")
         }
+        let custom = try #require(KeyCheck.request(provider: "Custom", key: " sk-test \n",
+                                                   baseURL: "https://gateway.example/v1"))
+        #expect(custom.url?.absoluteString == "https://gateway.example/v1/models")
+        #expect(custom.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
+        #expect(KeyCheck.request(provider: "Custom", key: "sk-test") == nil)
         #expect(KeyCheck.request(provider: "Local", key: "x") == nil)
         #expect(KeyCheck.request(provider: "OpenAI", key: "   ") == nil)
     }
@@ -92,6 +97,7 @@ import Testing
         #expect(!KeyCheck.brainAllows(baseURL: "https://a:b" + at + "gw.example"))
         #expect(!KeyCheck.brainAllows(baseURL: "https://"))
         #expect(KeyCheck.vendor(provider: "OpenRouter") == "openrouter")
+        #expect(KeyCheck.vendor(provider: "Custom") == "openai-compatible")
     }
 
     @Test func theBaseURLIsReadLikeTheBrainReadsIt() {

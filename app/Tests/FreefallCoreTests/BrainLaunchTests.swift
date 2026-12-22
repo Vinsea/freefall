@@ -11,7 +11,8 @@ import Testing
         #expect(BrainLaunch.spec(provider: "Demo", model: "") == "fake:demo")
         #expect(BrainLaunch.spec(provider: "openai", model: "gpt-6-luna") == "openai:gpt-6-luna")
         #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
-                                            "DEEPSEEK_API_KEY"])
+                                            "DEEPSEEK_API_KEY", "OPENAI_COMPATIBLE_API_KEY"])
+        #expect(BrainLaunch.spec(provider: "Custom", model: "deepseek-chat") == "openai-compatible:deepseek-chat")
         #expect(BrainLaunch.spec(provider: "DeepSeek", model: "") == "deepseek:deepseek-flash")
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
@@ -39,6 +40,10 @@ import Testing
         #expect(env["FREEFALL_DEXTER_KEY"] == "own-server" && env["FREEFALL_PROVIDER"] == "ollama:m")
         #expect(env["FREEFALL_APP_KEYS"] == "OPENROUTER_API_KEY")
         #expect(env["FREEFALL_EXIT_WITH_APP"] == "1" && env["PYTHONUNBUFFERED"] == "1" && env["PATH"] == "/usr/bin")
+        let custom = BrainLaunch.childEnvironment(base: [:], keys: [:],
+                                                  extra: ["FREEFALL_OPENAI_COMPATIBLE_BASE_URL": "https://gw.example/v1"])
+        #expect(custom["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] == "https://gw.example/v1")
+        #expect(custom["FREEFALL_APP_KEYS"] == "")
         #expect(BrainLaunch.childEnvironment(base: [:], keys: [:])["FREEFALL_APP_KEYS"] == "")
         // Every Keychain account is a key name that is stripped when inherited.
         #expect(BrainLaunch.keyAccounts.allSatisfy { BrainLaunch.isInheritedAPIKeyEnv($0) })

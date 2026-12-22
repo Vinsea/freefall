@@ -27,11 +27,11 @@ public enum KeyCheck {
 
         public var message: String {
             switch self {
-            case .valid: return "Key checked and saved in the Keychain."
-            case .limited: return "Key accepted and saved, but the company says it is over its limit or out of credit."
-            case .refused: return "The company refused this key. Check it and paste it again."
-            case .unreachable: return "Could not check the key (no connection?). Save it anyway, or try again."
-            case .notVerified: return "Saved in the Keychain, not verified: your custom base URL could not confirm the key."
+            case .valid: return L("Key checked and saved in the Keychain.")
+            case .limited: return L("Key accepted and saved, but the company says it is over its limit or out of credit.")
+            case .refused: return L("The company refused this key. Check it and paste it again.")
+            case .unreachable: return L("Could not check the key (no connection?). Save it anyway, or try again.")
+            case .notVerified: return L("Saved in the Keychain, not verified: your custom base URL could not confirm the key.")
             }
         }
     }
@@ -57,6 +57,7 @@ public enum KeyCheck {
                          headers: { ["x-goog-api-key": $0] })
         case "OpenRouter": return Route(vendor: "openrouter", base: "https://openrouter.ai/api/v1", path: "/key", headers: bearer)
         case "DeepSeek": return Route(vendor: "deepseek", base: "https://api.deepseek.com", path: "/models", headers: bearer)
+        case "Custom": return Route(vendor: "openai-compatible", base: "", path: "/models", headers: bearer)
         default: return nil
         }
     }
@@ -97,7 +98,8 @@ public enum KeyCheck {
         guard !k.isEmpty, let r = route(provider) else { return .none }
         let custom = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/")) ?? ""
-        let isCustom = !custom.isEmpty && custom != r.base
+        if r.base.isEmpty && custom.isEmpty { return .none }
+        let isCustom = !custom.isEmpty && (r.base.isEmpty || custom != r.base)
         if isCustom && !brainAllows(baseURL: custom, allowCleartext: allowCleartext) { return .saveUnchecked }
         guard let url = URL(string: (isCustom ? custom : r.base) + r.path) else { return .saveUnchecked }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
@@ -108,8 +110,8 @@ public enum KeyCheck {
 
     /// The check request for a provider's own API (BrainLaunch provider name),
     /// nil when it has no key to check.
-    public static func request(provider: String, key: String) -> URLRequest? {
-        if case .send(let r, _) = plan(provider: provider, key: key) { return r }
+    public static func request(provider: String, key: String, baseURL: String? = nil) -> URLRequest? {
+        if case .send(let r, _) = plan(provider: provider, key: key, baseURL: baseURL) { return r }
         return nil
     }
 
